@@ -1,0 +1,22 @@
+<UserControl x:Class="NothingBuds.WidgetStrip" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:NothingBuds"
+ Height="40" FontFamily="{StaticResource Inter}" UseLayoutRounding="True">
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+     <Grid x:Name="Light" Width="22" Height="28">
+     <Ellipse x:Name="Dot" Width="7" Height="7"/>
+     <Ellipse x:Name="Wave" Width="20" Height="20" Opacity="0" StrokeThickness="1.5" RenderTransformOrigin=".5,.5">
+      <Ellipse.RenderTransform><ScaleTransform x:Name="WaveScale"/></Ellipse.RenderTransform>
+     </Ellipse>
+     </Grid>
+     <StackPanel x:Name="Battery" Orientation="Horizontal">
+        <local:BatteryGauge x:Name="LeftGauge" Tag="L"/>
+        <local:BatteryGauge x:Name="RightGauge" Tag="R"/>
+        <local:BatteryGauge x:Name="CaseGauge" Tag="C"/>
+     </StackPanel>
+     <TextBlock x:Name="Mode" Foreground="#E5E5E5" FontSize="12" Width="105" VerticalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+     <TextBlock x:Name="CompactVolume" Width="62" FontSize="12" Foreground="White" VerticalAlignment="Center" TextAlignment="Center"/>
+     <TextBlock x:Name="CompactTrack" Width="144" Margin="5,0" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="White" VerticalAlignment="Center"/>
+     <TextBlock x:Name="CompactClock" Width="54" Foreground="#DDDDDD" FontSize="13" VerticalAlignment="Center" TextAlignment="Center"/>
+     <local:PulseMeter x:Name="Meter" Width="34" Height="22" Margin="4,0"/>
+     </StackPanel>
+</UserControl>

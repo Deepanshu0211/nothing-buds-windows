@@ -109,109 +109,15 @@ public sealed class ChangeOverlay : Window
 
     private void Fade(double to, int ms, bool hideAfter)
     {
+        if (!Motion.Enabled)
+        {
+            BeginAnimation(OpacityProperty, null);
+            Opacity = to;
+            if (hideAfter) Hide();
+            return;
+        }
         var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms));
         if (hideAfter) a.Completed += (_, _) => { if (Opacity == 0) Hide(); };
         BeginAnimation(OpacityProperty, a);
-    }
-}
-
-public sealed class BudsWidget : Window
-{
-    private readonly TextBlock _batt = new(), _mode = new();
-    private readonly Ellipse _dot = new() { Width = 8, Height = 8, Margin = new Thickness(0, 0, 10, 0),
-                                            VerticalAlignment = VerticalAlignment.Center };
-
-    public event Action? OpenRequested;
-
-    public BudsWidget()
-    {
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
-        Topmost = true;
-        ShowInTaskbar = false;
-        ShowActivated = false;
-        SizeToContent = SizeToContent.WidthAndHeight;
-        ResizeMode = ResizeMode.NoResize;
-        Cursor = System.Windows.Input.Cursors.SizeAll;
-        ToolTip = "Drag to move · double-click to open · right-click to hide";
-
-        _batt.FontFamily = FloatingWindow.Font("NDot");
-        _batt.FontSize = 15;
-        _batt.Foreground = Brushes.White;
-        _batt.VerticalAlignment = VerticalAlignment.Center;
-        _mode.FontFamily = FloatingWindow.Font("Inter");
-        _mode.FontSize = 12;
-        _mode.Foreground = FloatingWindow.Res("MutedBrush");
-        _mode.VerticalAlignment = VerticalAlignment.Center;
-
-        var sep = new Border { Width = 1, Height = 16, Background = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)),
-                               Margin = new Thickness(12, 0, 12, 0) };
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(_dot);
-        row.Children.Add(_batt);
-        row.Children.Add(sep);
-        row.Children.Add(_mode);
-        Content = new Border
-        {
-            Background = new SolidColorBrush(Color.FromRgb(0x11, 0x11, 0x11)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x26, 0x26, 0x26)),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(20),
-            Padding = new Thickness(14, 9, 16, 9),
-            Child = row,
-        };
-
-        MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ClickCount == 2) { OpenRequested?.Invoke(); return; }
-            try { DragMove(); } catch { }
-            var s = AppSettings.Current;
-            s.WidgetLeft = Left; s.WidgetTop = Top;
-            s.Save();
-        };
-        MouseRightButtonUp += (_, _) =>
-        {
-            AppSettings.Current.Widget = false;
-            AppSettings.Current.Save();
-        };
-        SourceInitialized += (_, _) => FloatingWindow.Apply(this, clickThrough: false);
-        Loaded += (_, _) => PlaceInitially();
-    }
-
-    private void PlaceInitially()
-    {
-        var s = AppSettings.Current;
-        var vs = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
-                          SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
-        if (s.WidgetLeft is double l && s.WidgetTop is double t && vs.Contains(new Point(l + 20, t + 10)))
-        {
-            Left = l; Top = t;
-            return;
-        }
-        // Default: bottom-right of the primary work area, above the tray.
-        var wa = SystemParameters.WorkArea;
-        Left = wa.Right - ActualWidth - 24;
-        Top = wa.Bottom - ActualHeight - 24;
-    }
-
-    public void Update(EarDevice? d)
-    {
-        bool live = d?.Connected == true;
-        _dot.Fill = live ? FloatingWindow.Res("RedBrush") : FloatingWindow.Res("FaintBrush");
-        if (!live || d == null)
-        {
-            _batt.Text = "--";
-            _mode.Text = d == null ? "Not connected" : "Reconnecting";
-            return;
-        }
-        string Pct(int? v) => v.HasValue ? $"{v}%" : "--";
-        _batt.Text = $"L {Pct(d.BatteryLeft)}  R {Pct(d.BatteryRight)}";
-        _mode.Text = !d.Profile.HasAnc ? d.Profile.MarketingName : d.Anc switch
-        {
-            AncMode.Transparency => "Transparency",
-            AncMode.Off => "Noise control off",
-            _ => $"ANC {d.Anc}",
-        };
     }
 }

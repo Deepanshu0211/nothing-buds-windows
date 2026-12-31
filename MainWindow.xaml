@@ -1,4 +1,4 @@
-﻿<Window x:Class="NothingBuds.MainWindow"
+<Window xmlns:motion="clr-namespace:NothingBuds" x:Class="NothingBuds.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="NothingBuds" Width="1280" Height="800" MinWidth="1120" MinHeight="720"
@@ -32,6 +32,7 @@
         <!-- Sidebar -->
         <DockPanel Grid.Row="2" Grid.Column="0" Margin="0,14,0,16">
             <StackPanel DockPanel.Dock="Bottom" Margin="24,0,20,0">
+                <CheckBox x:Name="SideIsland" Content="Dynamic Island" ToolTip="Expand the widget on hover" Click="StudioClick" Margin="0,0,0,12"/>
                 <TextBlock x:Name="SideBattery" Text="" Style="{StaticResource Meta}" Margin="0,0,0,6"/>
                 <TextBlock Text="Unofficial · runs locally" Style="{StaticResource Meta}"/>
             </StackPanel>
@@ -46,6 +47,7 @@
                              Checked="Nav_Checked"/>
                 <RadioButton x:Name="NavHealth" Style="{StaticResource NavItem}" Tag="&#xE95E;" Content="Health &amp; stats"
                              Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavLab" Style="{StaticResource NavItem}" Tag="&#xE9D9;" Content="Studio" Checked="Nav_Checked"/>
                 <RadioButton x:Name="NavDevices" Style="{StaticResource NavItem}" Tag="&#xE713;" Content="Devices &amp; app"
                              Checked="Nav_Checked"/>
             </StackPanel>
@@ -142,7 +144,7 @@
                             </Grid>
                             <!-- Product renders + colourway -->
                             <StackPanel VerticalAlignment="Center" Margin="0,12,0,12">
-                                <Grid x:Name="BudPairGrid" Height="250">
+                                <Grid x:Name="BudPairGrid" Height="250" Background="Transparent">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition/><ColumnDefinition/>
                                     </Grid.ColumnDefinitions>
@@ -150,6 +152,7 @@
                                            RenderOptions.BitmapScalingMode="HighQuality"/>
                                     <Image x:Name="BudImgR" Grid.Column="1" Stretch="Uniform"
                                            RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <Canvas x:Name="ChargeTrail" Grid.ColumnSpan="2" ClipToBounds="True" IsHitTestVisible="False"/>
                                 </Grid>
                                 <Image x:Name="BudImgSingle" Height="250" Stretch="Uniform"
                                        RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed"/>
@@ -169,6 +172,7 @@
                             </DockPanel>
                         </GroupBox.Header>
                         <StackPanel>
+                            <Grid>
                             <UniformGrid Columns="3" Margin="-4,0,-4,0">
                                 <RadioButton x:Name="AncNc" GroupName="ANCMODE" CommandParameter="NC"
                                              Tag="&#x25C9;" Style="{StaticResource AncCircle}" Checked="AncMode_Checked"
@@ -180,6 +184,8 @@
                                              Tag="&#x2298;" Style="{StaticResource AncCircle}" Checked="AncMode_Checked"
                                              Content="Off"/>
                             </UniformGrid>
+                            <Canvas x:Name="Shock" ClipToBounds="True" IsHitTestVisible="False"/>
+                            </Grid>
                             <TextBlock Text="Strength" Style="{StaticResource Meta}" Margin="0,14,0,4"/>
                             <UniformGrid Columns="4" Margin="-4,0,-4,0" x:Name="AncLevelRow">
                                 <RadioButton x:Name="LvlLow" Content="Low" GroupName="ANCLEVEL" Tag="3"
@@ -198,6 +204,7 @@
                     <GroupBox Grid.Row="0" Grid.RowSpan="3" Grid.Column="4" x:Name="FindCard" Header="Find my buds">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Top">
+                                <TextBlock x:Name="LastSeenText" Text="" Style="{StaticResource Meta}" Margin="0,0,0,10"/>
                                 <UniformGrid x:Name="FindButtons" Columns="2" Margin="-4,0,-4,0">
                                     <Button x:Name="RingL" Content="Ring left" Click="RingL_Click" Margin="4"
                                             Style="{StaticResource SecondaryButton}"/>
@@ -207,7 +214,7 @@
                                 <Button x:Name="RingStop" Content="Stop ringing" Click="RingStop_Click" Margin="0,4,0,0"
                                         Style="{StaticResource DangerButton}"/>
                                 <TextBlock Text="Radar" Style="{StaticResource CardTitle}" Margin="0,24,0,4"/>
-                                <TextBlock Text="How close the buds are, from their Bluetooth signal. They must be out of the case."
+                                <TextBlock Text="Keep buds out of the case."
                                            Style="{StaticResource Meta}"/>
                             </StackPanel>
                             <Button x:Name="RadarButton" DockPanel.Dock="Bottom" Content="Start radar" Click="Radar_Click"/>
@@ -219,10 +226,16 @@
                                     <Ellipse x:Name="Ring3" Width="90" Height="90" StrokeThickness="3" Stroke="{StaticResource Card2Brush}"/>
                                     <Ellipse x:Name="Ring2" Width="60" Height="60" StrokeThickness="3" Stroke="{StaticResource Card2Brush}"/>
                                     <Ellipse x:Name="Ring1" Width="26" Height="26" Fill="{StaticResource Card2Brush}"/>
+                                    <Ellipse x:Name="RadarWave" Stroke="White" StrokeThickness="1.5"
+                                             Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+                                        <Ellipse.RenderTransform>
+                                            <ScaleTransform x:Name="WaveScale"/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
                                 </Grid>
                                 <TextBlock x:Name="RadarText" Text="Off" FontFamily="{StaticResource NDot}" FontSize="20"
                                            HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0"/>
-                                <TextBlock x:Name="RadarSub" Text="Start it, then walk around." Style="{StaticResource Meta}"
+                                <TextBlock x:Name="RadarSub" Text="" Style="{StaticResource Meta}"
                                            HorizontalAlignment="Center" TextAlignment="Center" Margin="0,4,0,0"/>
                                 <ProgressBar x:Name="RadarBar" Minimum="-100" Maximum="-35" Value="-100" Visibility="Collapsed"/>
                             </StackPanel>
@@ -232,18 +245,13 @@
                     <!-- This pair: device switches + what's playing through it -->
                     <GroupBox Grid.Row="2" Grid.Column="2" x:Name="QuickCard" Header="This pair">
                         <StackPanel>
-                            <CheckBox x:Name="LatencyCheck" Checked="Latency_Changed" Unchecked="Latency_Changed">
-                                <StackPanel>
-                                    <TextBlock Text="Low lag mode" FontSize="13" Foreground="White"/>
-                                    <TextBlock Text="Less audio delay for games and video" Style="{StaticResource Meta}"/>
-                                </StackPanel>
-                            </CheckBox>
+                            <CheckBox ToolTip="Less audio delay for games and video" x:Name="LatencyCheck" Checked="Latency_Changed" Unchecked="Latency_Changed" Content="Low lag mode"/>
                             <CheckBox x:Name="InEarCheck" Visibility="Collapsed" Checked="InEar_Changed" Unchecked="InEar_Changed"
                                       Content="In-ear detection"/>
                             <CheckBox x:Name="PersonalAncCheck" Checked="PersonalAnc_Changed"
                                       Unchecked="PersonalAnc_Changed" Visibility="Collapsed" Content="Personalised ANC"/>
                             <DockPanel Margin="0,10,0,0">
-                                <Button DockPanel.Dock="Right" Content="Open Sound" Style="{StaticResource LinkButton}"
+                                <Button DockPanel.Dock="Right" Content="Sound" Style="{StaticResource LinkButton}"
                                         Click="GoSound_Click" VerticalAlignment="Center"/>
                                 <StackPanel>
                                     <TextBlock Text="Sound now" Style="{StaticResource Meta}"/>
@@ -253,16 +261,17 @@
                             <DockPanel Margin="0,18,0,6">
                                 <Button DockPanel.Dock="Right" Content="Automation" Style="{StaticResource LinkButton}"
                                         Click="GoAuto_Click" VerticalAlignment="Center"/>
-                                <TextBlock Text="Running for you" Style="{StaticResource Meta}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Active" Style="{StaticResource Meta}" VerticalAlignment="Center"/>
                             </DockPanel>
                             <ItemsControl x:Name="AutoStatus">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <DockPanel Height="26">
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Item2}" FontSize="13"
-                                                       Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding Item1}" FontSize="13" VerticalAlignment="Center"/>
-                                        </DockPanel>
+                                        <Border CornerRadius="12" Background="#262626" Padding="10,5" Margin="0,0,6,6">
+                                            <TextBlock Text="{Binding}" FontSize="12" Foreground="#EEEEEE"/>
+                                        </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -283,8 +292,6 @@
                     <GroupBox Grid.Row="0" Grid.ColumnSpan="3" x:Name="SceneCard">
                         <GroupBox.Header>
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="One click sets noise, EQ, bass and low lag together"
-                                           FontSize="13" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
                                 <TextBlock Text="Scenes" Style="{StaticResource CardTitle}"/>
                             </DockPanel>
                         </GroupBox.Header>
@@ -293,17 +300,21 @@
                     <GroupBox Grid.Row="2" Grid.Column="0" x:Name="EqCard" Header="Equaliser">
                         <StackPanel>
                             <StackPanel x:Name="EqPresetBox" SizeChanged="EqPresetBox_Resize" Margin="-4,0,-4,0"/>
-                            <Grid x:Name="EqSliders" Visibility="Collapsed" Margin="0,18,0,0">
+                            <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="2*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid x:Name="EqSliders" Visibility="Collapsed" Grid.Column="0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" HorizontalAlignment="Center">
                                     <TextBlock x:Name="EqValBass" Text="0" FontFamily="{StaticResource NDot}" FontSize="18" HorizontalAlignment="Center"/>
-                                    <Grid x:Name="EqTrackBass" Width="17" Height="180" Margin="0,10,0,0"
+                                    <Grid x:Name="EqTrackBass" Width="17" Height="170" Margin="0,10,0,0"
                                           Background="Transparent" Cursor="Hand" HorizontalAlignment="Center"
                                           Tag="B" PreviewMouseLeftButtonDown="EqTrack_Press" PreviewMouseMove="EqTrack_Move"
                                           PreviewMouseLeftButtonUp="EqTrack_Release" SizeChanged="EqTrack_Resize">
-                                        <Border Width="17" Height="180" CornerRadius="8.5" Background="{StaticResource Card2Brush}"/>
+                                        <Border Width="17" Height="170" CornerRadius="8.5" Background="{StaticResource Card2Brush}"/>
                                         <Canvas x:Name="EqDotsBass" IsHitTestVisible="False"/>
                                         <Border x:Name="EqFillBass" Width="11" Height="11" CornerRadius="5.5" Background="White"
                                                 HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"/>
@@ -312,11 +323,11 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" HorizontalAlignment="Center">
                                     <TextBlock x:Name="EqValMid" Text="0" FontFamily="{StaticResource NDot}" FontSize="18" HorizontalAlignment="Center"/>
-                                    <Grid x:Name="EqTrackMid" Width="17" Height="180" Margin="0,10,0,0"
+                                    <Grid x:Name="EqTrackMid" Width="17" Height="170" Margin="0,10,0,0"
                                           Background="Transparent" Cursor="Hand" HorizontalAlignment="Center"
                                           Tag="M" PreviewMouseLeftButtonDown="EqTrack_Press" PreviewMouseMove="EqTrack_Move"
                                           PreviewMouseLeftButtonUp="EqTrack_Release" SizeChanged="EqTrack_Resize">
-                                        <Border Width="17" Height="180" CornerRadius="8.5" Background="{StaticResource Card2Brush}"/>
+                                        <Border Width="17" Height="170" CornerRadius="8.5" Background="{StaticResource Card2Brush}"/>
                                         <Canvas x:Name="EqDotsMid" IsHitTestVisible="False"/>
                                         <Border x:Name="EqFillMid" Width="11" Height="11" CornerRadius="5.5" Background="White"
                                                 HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"/>
@@ -325,17 +336,24 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" HorizontalAlignment="Center">
                                     <TextBlock x:Name="EqValTreble" Text="0" FontFamily="{StaticResource NDot}" FontSize="18" HorizontalAlignment="Center"/>
-                                    <Grid x:Name="EqTrackTreble" Width="17" Height="180" Margin="0,10,0,0"
+                                    <Grid x:Name="EqTrackTreble" Width="17" Height="170" Margin="0,10,0,0"
                                           Background="Transparent" Cursor="Hand" HorizontalAlignment="Center"
                                           Tag="T" PreviewMouseLeftButtonDown="EqTrack_Press" PreviewMouseMove="EqTrack_Move"
                                           PreviewMouseLeftButtonUp="EqTrack_Release" SizeChanged="EqTrack_Resize">
-                                        <Border Width="17" Height="180" CornerRadius="8.5" Background="{StaticResource Card2Brush}"/>
+                                        <Border Width="17" Height="170" CornerRadius="8.5" Background="{StaticResource Card2Brush}"/>
                                         <Canvas x:Name="EqDotsTreble" IsHitTestVisible="False"/>
                                         <Border x:Name="EqFillTreble" Width="11" Height="11" CornerRadius="5.5" Background="White"
                                                 HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"/>
                                     </Grid>
                                     <TextBlock Text="Treble" Style="{StaticResource Meta}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
                                 </StackPanel>
+                            </Grid>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Tuned curves" Style="{StaticResource CardTitle}" FontSize="14"/>
+                                <TextBlock x:Name="HearingNote" Text="" Style="{StaticResource Meta}" Margin="0,2,0,8"/>
+                                <UniformGrid x:Name="TunedGrid" Columns="2" Margin="-4,0,-4,0"/>
+                                <Button x:Name="HearingButton" Content="Tune to my ears" Click="HearingTest_Click" Margin="0,10,0,0" MinHeight="34"/>
+                            </StackPanel>
                             </Grid>
                             <TextBlock x:Name="EqHint" Text="Pick Custom to set bass, mid and treble yourself."
                                        Style="{StaticResource Meta}" Margin="0,14,0,0"/>
@@ -367,29 +385,33 @@
                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="5.67,0,0,0"
                                         Width="22" IsHitTestVisible="False"/>
                             </Grid>
-                            <TextBlock Text="Drag or click the bar. 1 is a light lift, 5 is the strongest."
-                                       Style="{StaticResource Meta}" Margin="0,10,0,0"/>
                         </StackPanel>
                     </GroupBox>
                     <GroupBox Grid.Row="2" Header="Now playing">
                         <DockPanel>
+                            <Grid DockPanel.Dock="Top">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <motion:RecordDisc x:Name="NowDisc" Width="54" Height="54" HorizontalAlignment="Left"/>
+                                <StackPanel Grid.Column="1">
                             <TextBlock DockPanel.Dock="Top" x:Name="NowTitle" Text="Nothing playing" FontSize="16" FontWeight="SemiBold"
                                        TextTrimming="CharacterEllipsis"/>
                             <TextBlock DockPanel.Dock="Top" x:Name="NowArtist" Text="Start music in any app" Style="{StaticResource Meta}"
                                        TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,4,0,0"/>
                             <TextBlock DockPanel.Dock="Top" x:Name="NowApp" Text="" Style="{StaticResource Meta}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Grid>
                             <UniformGrid DockPanel.Dock="Bottom" Columns="3" Margin="-4,14,-4,0">
                                 <Button Style="{StaticResource SecondaryButton}" Margin="4" Click="NowPrev_Click" ToolTip="Previous">
-                                    <TextBlock Text="&#xE892;" FontFamily="{StaticResource Icons}" FontSize="14"/>
+                                    <Path Data="M0,0 H3 V14 H0 Z M15,0 L4,7 15,14 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Height="14" Width="16"/>
                                 </Button>
                                 <Button x:Name="NowPlayButton" Margin="4" Click="NowPlay_Click" ToolTip="Play / pause">
-                                    <TextBlock x:Name="NowPlayGlyph" Text="&#xE768;" FontFamily="{StaticResource Icons}" FontSize="14"/>
+                                    <Path x:Name="NowPlayGlyph" Data="M0,0 L12,7 0,14 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Height="14" Width="16"/>
                                 </Button>
                                 <Button Style="{StaticResource SecondaryButton}" Margin="4" Click="NowNext_Click" ToolTip="Next">
-                                    <TextBlock Text="&#xE893;" FontFamily="{StaticResource Icons}" FontSize="14"/>
+                                    <Path Data="M12,0 H15 V14 H12 Z M0,0 L11,7 0,14 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Height="14" Width="16"/>
                                 </Button>
                             </UniformGrid>
-                            <Border/>
+                            <motion:PulseMeter x:Name="NowMeter" Width="80" Height="28" VerticalAlignment="Center"/>
                         </DockPanel>
                     </GroupBox>
                     </Grid>
@@ -405,9 +427,9 @@
                     <GroupBox Grid.Column="0" Header="Touch controls">
                         <StackPanel>
                             <TextBlock x:Name="GestureNone" Style="{StaticResource Body}" Visibility="Collapsed"
-                                       Text="Touch controls for this model aren't supported yet. Connect a CMF Buds 2a or CMF Buds to change them here."/>
+                                       Text="Touch controls unavailable."/>
                             <StackPanel x:Name="GestureCard">
-                                <TextBlock Text="What each tap does. Saved on the buds, so it works with your phone too."
+                                <TextBlock Text="Saved on your buds"
                                            Style="{StaticResource Body}" Margin="0,0,0,14"/>
                                 <Grid x:Name="GestureGrid">
                                     <Grid.ColumnDefinitions>
@@ -422,14 +444,9 @@
 
                     <GroupBox Grid.Column="2" Header="Earbuds as PC remote">
                         <StackPanel>
-                            <CheckBox x:Name="RemoteCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed">
-                                <StackPanel>
-                                    <TextBlock Text="Use my taps to control the PC" FontSize="13" Foreground="White"/>
-                                    <TextBlock Text="Takes over the media controls while on" Style="{StaticResource Meta}"/>
-                                </StackPanel>
-                            </CheckBox>
+                            <CheckBox ToolTip="Takes over the media controls while on" x:Name="RemoteCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="PC remote"/>
                             <TextBlock Style="{StaticResource Body}" Margin="0,8,0,14"
-                                       Text="Give a tap signal a PC job. Signals left on Normal still reach your music app."/>
+                                       Text="Normal keeps music controls."/>
                             <Grid x:Name="RemoteGrid">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
@@ -450,9 +467,10 @@
                         <GroupBox Header="Smart auto-ANC">
                             <StackPanel>
                                 <CheckBox x:Name="SmartAncCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed"
-                                          Content="ANC in loud places, Transparency in quiet ones"/>
+                                          Content="Auto-switch noise mode"/>
+                                <CheckBox ToolTip="Someone talks: Transparency on and music drops; back after 7 s of quiet" x:Name="ConversationCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="Conversation awareness"/>
                                 <TextBlock Style="{StaticResource Body}" Margin="0,6,0,14"
-                                           Text="Listens to the room with your PC's built-in mic, never the buds' mic. Sound is measured in memory and never recorded. Talking and short bangs are ignored; it needs about 6 s of steady noise to switch."/>
+                                           Text="Uses your PC mic. Audio stays in memory."/>
                                 <Border Background="{StaticResource Card2Brush}" CornerRadius="12" Padding="16,12">
                                     <StackPanel>
                                         <TextBlock Text="Room noise now" Style="{StaticResource Meta}"/>
@@ -473,38 +491,27 @@
                         </GroupBox>
                         <GroupBox Header="When the buds come and go" Margin="0,16,0,0">
                             <StackPanel>
-                                <CheckBox x:Name="AutoAudioCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed">
-                                    <StackPanel>
-                                        <TextBlock Text="Switch Windows sound to the buds" FontSize="13" Foreground="White"/>
-                                        <TextBlock Text="The moment they connect" Style="{StaticResource Meta}"/>
-                                    </StackPanel>
-                                </CheckBox>
-                                <CheckBox x:Name="PauseRemoveCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed">
-                                    <StackPanel>
-                                        <TextBlock Text="Pause everything when I take them off" FontSize="13" Foreground="White"/>
-                                        <TextBlock Text="Uses ear detection on buds that have it, otherwise the case and disconnects. Plays again when they're back." Style="{StaticResource Meta}" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </CheckBox>
-                                <CheckBox x:Name="GameModeCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed">
-                                    <StackPanel>
-                                        <TextBlock Text="Game mode" FontSize="13" Foreground="White"/>
-                                        <TextBlock Text="Low lag on while a full-screen game is in front" Style="{StaticResource Meta}"/>
-                                    </StackPanel>
-                                </CheckBox>
+                                <CheckBox ToolTip="The moment they connect" x:Name="AutoAudioCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="Auto-switch audio"/>
+                                <CheckBox ToolTip="Uses ear detection on buds that have it, otherwise the case and disconnects. Plays again when they're back." x:Name="PauseRemoveCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="Auto-pause"/>
+                                <CheckBox ToolTip="Low lag on while a full-screen game is in front" x:Name="GameModeCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="Game mode"/>
                                 <CheckBox x:Name="WalkAwayCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed">
                                     <StackPanel>
-                                        <TextBlock Text="Lock the PC when I walk away" FontSize="13" Foreground="White"/>
-                                        <TextBlock Text="After 15 s out of range. Not when they go in the case." Style="{StaticResource Meta}"/>
+                                        <TextBlock Text="Walk-away lock" FontSize="13" Foreground="White"/>
+                                        <TextBlock Text="Locks after 30 s away." Style="{StaticResource Meta}"/>
                                     </StackPanel>
                                 </CheckBox>
                             </StackPanel>
                         </GroupBox>
                     </StackPanel>
 
-                    <GroupBox Grid.Column="2" Header="Per-app sound profiles">
+                    <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/><RowDefinition Height="16"/><RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <GroupBox Grid.Row="0" Header="Per-app sound profiles">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Style="{StaticResource Body}" Margin="0,0,0,12"
-                                       Text="While one of these apps is in front, the buds switch to its settings. Any other app puts yours back."/>
+                                       Text="Applies while the app is in front."/>
                             <StackPanel DockPanel.Dock="Bottom">
                             <Grid Margin="0,12,0,0">
                                 <Grid.ColumnDefinitions>
@@ -536,11 +543,26 @@
                                 <Border x:Name="ProfileEmpty" BorderBrush="#333333" BorderThickness="1" CornerRadius="8"
                                         Padding="14,12" VerticalAlignment="Top" IsHitTestVisible="False">
                                     <TextBlock Style="{StaticResource Meta}"
-                                               Text="No profiles yet. Open the app you want one for, pick it below, choose its settings and save."/>
+                                               Text="Choose a running app below."/>
                                 </Border>
                             </Grid>
                         </DockPanel>
                     </GroupBox>
+                    <GroupBox Grid.Row="2">
+                        <GroupBox.Header>
+                            <DockPanel>
+                                <TextBlock x:Name="SleepState" DockPanel.Dock="Right" Text="Off" FontSize="13"
+                                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Sleep timer" Style="{StaticResource CardTitle}"/>
+                            </DockPanel>
+                        </GroupBox.Header>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Meta}" Margin="0,0,0,10"
+                                       Text="Fades out, pauses and enables ANC."/>
+                            <UniformGrid x:Name="SleepGrid" Columns="5" Margin="-4,0,-4,0"/>
+                        </StackPanel>
+                    </GroupBox>
+                    </Grid>
                 </Grid>
 
                 <!-- ================= HEALTH & STATS ================= -->
@@ -569,6 +591,217 @@
                     </GroupBox>
                 </Grid>
 
+                <!-- ================= STUDIO ================= -->
+                <StackPanel x:Name="PageLab" Visibility="Collapsed">
+                    <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                        <Button x:Name="TabMixer" Content="Mixer" ToolTip="Mixer" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                        <Button x:Name="TabEffects" Content="Effects" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                        <Button x:Name="TabIsland" Content="Island" ToolTip="Island" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                        <Button x:Name="TabSmart" Content="Smart" ToolTip="Smart" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                        <Button x:Name="TabInsights" Content="Insights" ToolTip="Insights" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                        <Button x:Name="TabPhone" Content="Phone" ToolTip="Phone" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                    </UniformGrid>
+                    <Border Height="12"/>
+                    <Grid x:Name="LabMixer" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <GroupBox Header="10-band EQ" Margin="0,0,8,0">
+                            <StackPanel>
+                                <UniformGrid Columns="2" Rows="5" x:Name="BandsPanel"/>
+                                <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                    <Button x:Name="FlatMix" Content="Flat" ToolTip="Flat" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                    <Button x:Name="Blind" Content="Blind test" ToolTip="Play audio, then compare A and B for three rounds" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                </UniformGrid>
+                                <StackPanel x:Name="Trial" Visibility="Collapsed">
+                                    <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                        <Button x:Name="HearA" Content="Hear A" ToolTip="Hear A" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                        <Button x:Name="HearB" Content="Hear B" ToolTip="Hear B" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                    </UniformGrid>
+                                    <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                        <Button x:Name="PickA" Content="Pick A" ToolTip="Pick A" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                        <Button x:Name="PickB" Content="Pick B" ToolTip="Pick B" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                    </UniformGrid>
+                                </StackPanel>
+                                <TextBlock x:Name="TrialText" Text="" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Grid.Column="1" Header="Studio audio" Margin="8,0,0,0">
+                            <StackPanel>
+                                <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                    <Button x:Name="LocalFile" Content="Open file" ToolTip="Open file" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                    <Button x:Name="Cable" Content="All apps" ToolTip="Process the default Windows output through Buds 2a" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                    <Button x:Name="StopMix" Content="Stop" ToolTip="Stop" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                </UniformGrid>
+                                <TextBlock x:Name="SourceText" Text="Choose a source" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                                <CheckBox x:Name="Spatial" Content="Spatial" ToolTip="Stereo widening and delayed crossfeed" Margin="0,8" Click="StudioClick"/>
+                                <CheckBox x:Name="Loudness" Content="Adaptive bass" ToolTip="Adaptive bass" Margin="0,8" Click="StudioClick"/>
+                                <CheckBox x:Name="SpeechBoost" Content="Dialogue" ToolTip="Dialogue" Margin="0,8" Click="StudioClick"/>
+                                <CheckBox x:Name="NightMix" Content="Night" ToolTip="Night" Margin="0,8" Click="StudioClick"/>
+                                <CheckBox x:Name="Podcast" Content="Podcast" ToolTip="Podcast" Margin="0,8" Click="StudioClick"/>
+                            </StackPanel>
+                        </GroupBox>
+                    </Grid>
+                    <Grid x:Name="LabEffects" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <GroupBox Header="Sound engine" Margin="0,0,8,0">
+                            <StackPanel>
+                                <motion:LiveSpectrum x:Name="StudioSpectrum" Height="64" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="EngineStatus" Style="{StaticResource Meta}" Margin="0,0,0,12"/>
+                                <CheckBox x:Name="AutoSound" Content="Auto sound" ToolTip="Adapt the sound to music, speech, cinema and fullscreen games" Click="EngineClick" Margin="0,6"/>
+                                <CheckBox x:Name="DeepBass" Content="Bass harmonics" ToolTip="Add upper harmonics to make low bass easier to hear" Click="EngineClick" Margin="0,6"/>
+                                <CheckBox x:Name="SmartLevel" Content="Smart loudness" ToolTip="Smooth changes in volume between sources" Click="EngineClick" Margin="0,6"/>
+                                <TextBlock Text="Room" Style="{StaticResource Meta}" Margin="0,12,0,0"/>
+                                <ComboBox x:Name="RoomChoice" SelectionChanged="EngineSelection" Margin="0,6"><ComboBoxItem Content="Dry"/><ComboBoxItem Content="Studio"/><ComboBoxItem Content="Cinema"/><ComboBoxItem Content="Concert hall"/><ComboBoxItem Content="Cathedral"/></ComboBox>
+                                <TextBlock Text="Gaming" Style="{StaticResource Meta}" Margin="0,12,0,0"/>
+                                <ComboBox x:Name="GameChoice" SelectionChanged="EngineSelection" Margin="0,6"><ComboBoxItem Content="Off"/><ComboBoxItem Content="Footsteps"/><ComboBoxItem Content="Competitive"/></ComboBox>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Header="Assistant" Grid.Column="1" Margin="8,0,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Ask" Click="AskStudio" Margin="8,0,0,0"/>
+                                    <TextBox x:Name="Question" Background="#272727" Padding="10,6" VerticalContentAlignment="Center" BorderThickness="0" Foreground="White" CaretBrush="White" MaxLength="180" KeyDown="AskKey" ToolTip="Ask about your buds or change the mix"/>
+                                </DockPanel>
+                                <TextBlock x:Name="Answer" Text="Try “more bass” or “how much battery?”" TextWrapping="Wrap" Margin="0,12,0,16" MinHeight="42"/>
+                                <UniformGrid Rows="1">
+                                    <Button Content="Battery" Style="{StaticResource SecondaryButton}" Margin="2" Click="AskStudio"/>
+                                    <Button Content="Gaming" Style="{StaticResource SecondaryButton}" Margin="2" Click="AskStudio"/>
+                                    <Button Content="Movies" Style="{StaticResource SecondaryButton}" Margin="2" Click="AskStudio"/>
+                                </UniformGrid>
+                                <Border Height="1" Background="#303030" Margin="0,22"/>
+                                <TextBlock Text="Live captions" Style="{StaticResource CardTitle}"/>
+                                <ComboBox x:Name="CaptionChoice" SelectionChanged="EngineSelection" Margin="0,6"><ComboBoxItem Content="Original language"/><ComboBoxItem Content="Translate to English"/></ComboBox>
+                                <Button x:Name="CaptionStart" Content="Start captions" Style="{StaticResource SecondaryButton}" Click="EngineClick" ToolTip="Local transcription of Studio playback in four-second chunks"/>
+                                <TextBlock x:Name="CaptionState" Style="{StaticResource Meta}" Margin="0,8,0,0" Text="Local model · 78 MB on first use"/>
+                            </StackPanel>
+                        </GroupBox>
+                    </Grid>
+                    <Grid x:Name="LabIsland" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <GroupBox Header="Dynamic Island" Margin="0,0,8,0">
+                            <StackPanel>
+                                <CheckBox x:Name="LabWidget" Content="Show widget" ToolTip="Show the floating battery widget" Margin="0,8" Click="StudioClick"/>
+                                <CheckBox x:Name="HideFullscreen" Content="Hide in fullscreen" ToolTip="Temporarily hide the floating player over fullscreen apps" Click="EngineClick" Margin="0,6"/>
+                                <ComboBox x:Name="Skin" SelectionChanged="SkinChanged">
+                                    <ComboBoxItem Content="OLED"/>
+                                    <ComboBoxItem Content="Glass"/>
+                                    <ComboBoxItem Content="Nothing red"/>
+                                    <ComboBoxItem Content="Mono"/>
+                                </ComboBox>
+                                <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                    <Button x:Name="Lyrics" Content="Load .lrc" ToolTip="Attach timed lyrics to the current Windows media track" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                    <Button x:Name="ClearLyrics" Content="Clear" ToolTip="Clear" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                </UniformGrid>
+                                <TextBlock x:Name="LyricsText" Text="" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                                <CheckBox x:Name="Calls" Content="Detect calls" ToolTip="Check active Windows microphone sessions" Margin="0,8" Click="StudioClick"/>
+                                <TextBlock x:Name="AlertLabel" Text="App alerts · comma separated" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                                <TextBox x:Name="AlertApps" Background="#252525" Foreground="White" BorderThickness="0" Padding="8,5" Height="32" ToolTip="Exact app names, e.g. Teams, Slack"/>
+                                <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                    <Button x:Name="Alerts" Content="Enable alerts" ToolTip="Read selected Windows toast titles while this session is running" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                </UniformGrid>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Grid.Column="1" Header="Show on widget" Margin="8,0,0,0">
+                            <StackPanel>
+                                <UniformGrid x:Name="WidgetChoices" Columns="2"/>
+                                <Button Content="Reset details" Click="ResetWidgetDetails" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,10,0,14"/>
+                                <TextBlock Text="Saved tracks" Style="{StaticResource CardTitle}" Margin="0,4,0,6"/>
+                                <ListBox x:Name="Loved" Height="110" Background="Transparent" Foreground="White" BorderThickness="0"/>
+                                <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                    <Button x:Name="Forget" Content="Remove" ToolTip="Remove" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                </UniformGrid>
+                            </StackPanel>
+                        </GroupBox>
+                    </Grid>
+                    <Grid x:Name="LabSmart" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <GroupBox Header="Hands free" Margin="0,0,8,0">
+                            <StackPanel>
+                                <CheckBox x:Name="VoiceOn" Content="Voice control" ToolTip="Uses your default microphone until turned off or quit" Margin="0,8" Click="StudioClick"/>
+                                <TextBlock x:Name="VoiceText" Text="Say “Buds” + next, pause, battery, ANC or aware" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                                <CheckBox x:Name="Ambient" Content="Adaptive volume" ToolTip="Uses microphone. Reduces volume in quiet rooms and restores your level in noise." Margin="0,8" Click="StudioClick"/>
+                                <Border Height="1" Background="#303030" Margin="0,16"/>
+                                <TextBlock Text="Camera" Style="{StaticResource CardTitle}"/>
+                                <DockPanel Margin="0,8,0,6">
+                                    <Button DockPanel.Dock="Right" Width="36" Height="36" Padding="0" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Click="RefreshCameras" ToolTip="Refresh cameras" AutomationProperties.Name="Refresh cameras">
+                                        <Path Data="M14,6 A6,6 0 1 0 14,11 M14,1 L14,6 9,6" Stroke="White" StrokeThickness="1.6" StrokeLineJoin="Round" Width="16" Height="16" Stretch="Uniform"/>
+                                    </Button>
+                                    <ComboBox x:Name="CameraPicker" SelectionChanged="SelectCamera" AutomationProperties.Name="Camera preference" ToolTip="Camera for head tracking and gestures"/>
+                                </DockPanel>
+                                <CheckBox x:Name="TrackHead" Content="Head tracking" ToolTip="Turns spatial audio with your head using the webcam" Click="EngineClick" Margin="0,6"/>
+                                <CheckBox x:Name="HandControl" Content="Hand gestures" ToolTip="Palm plays or pauses. Two fingers skip. One goes back. Lower your hand between gestures." Click="EngineClick" Margin="0,6"/>
+                                <StackPanel x:Name="PreviewPanel" Visibility="Collapsed">
+                                    <CheckBox x:Name="ShowPreview" Content="Live preview" Click="PreviewClick" Margin="0,6"/>
+                                    <Border x:Name="CameraFrame" Width="288" Height="162" Background="Black" Margin="0,6,0,0">
+                                        <Border.Clip><RectangleGeometry Rect="0,0,288,162" RadiusX="12" RadiusY="12"/></Border.Clip>
+                                        <Image x:Name="CameraPreview" Stretch="Uniform" AutomationProperties.Name="Mirrored tracking preview"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="CameraState" Text="Local models · downloaded on first use" Style="{StaticResource Meta}" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Grid.Column="1" Header="Focus" Margin="8,0,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="FocusClock" FontSize="46" FontFamily="{StaticResource NDot}" Text="25:00"/>
+                                <TextBlock x:Name="FocusHint" Text="High ANC · silence app alerts" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                                <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                    <Button x:Name="FocusToggle" Content="Start focus" ToolTip="Start focus" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                </UniformGrid>
+                            </StackPanel>
+                        </GroupBox>
+                    </Grid>
+                    <Grid x:Name="LabInsights" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <GroupBox Header="Buds 2a" Margin="0,0,8,0">
+                            <StackPanel>
+                                <Viewport3D x:Name="Buds3D" Height="235" Cursor="Hand" ToolTip="Drag to rotate"/>
+                                <TextBlock x:Name="Battery3D" Text="" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Grid.Column="1" Header="Listening · 12 weeks" Margin="8,0,0,0">
+                            <StackPanel>
+                                <UniformGrid x:Name="Heat" Columns="12" Rows="7" Height="135"/>
+                                <TextBlock x:Name="SignalLabel" Text="Bluetooth" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                                <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                    <Button x:Name="SignalScan" Content="Scan signal" ToolTip="Scan signal" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                </UniformGrid>
+                                <TextBlock x:Name="DropLog" Text="" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </GroupBox>
+                    </Grid>
+                    <Grid x:Name="LabPhone" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <GroupBox Header="Phone remote" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock x:Name="WifiText" Text="Trusted Wi-Fi only · HTTP · 15 min" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                                <UniformGrid Rows="1" Margin="-3,8,-3,4">
+                                    <Button x:Name="PairPhone" Content="Start pairing" ToolTip="Start pairing" Style="{StaticResource SecondaryButton}" Margin="3" Click="StudioClick"/>
+                                </UniformGrid>
+                                <TextBlock x:Name="PhoneStatus" Text="" Style="{StaticResource Meta}" Margin="0,10,0,6" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Grid.Column="1" Header="Scan to control" Margin="8,0,0,0">
+                            <StackPanel>
+                                <Image x:Name="PhoneCode" Width="250" Height="250" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                            </StackPanel>
+                        </GroupBox>
+                    </Grid>
+                </StackPanel>
+
                 <!-- ================= DEVICES & APP ================= -->
                 <Grid x:Name="PageDevices" Visibility="Collapsed" VerticalAlignment="Top">
                     <Grid.ColumnDefinitions>
@@ -581,12 +814,7 @@
                     </Grid.RowDefinitions>
                     <GroupBox Grid.Row="2" Grid.Column="0" x:Name="DualCard" Header="Dual connection" Visibility="Collapsed">
                         <StackPanel>
-                            <CheckBox x:Name="DualCheck" Checked="Dual_Changed" Unchecked="Dual_Changed">
-                                <StackPanel>
-                                    <TextBlock Text="Connect to two devices at once" FontSize="13" Foreground="White"/>
-                                    <TextBlock Text="For example this PC and your phone" Style="{StaticResource Meta}"/>
-                                </StackPanel>
-                            </CheckBox>
+                            <CheckBox ToolTip="For example this PC and your phone" x:Name="DualCheck" Checked="Dual_Changed" Unchecked="Dual_Changed" Content="Multipoint"/>
                             <TextBlock x:Name="DualNote" Style="{StaticResource Meta}" Margin="0,6,0,8"
                                        Text="Checking whether these buds support it…"/>
                             <StackPanel x:Name="DualList"/>
@@ -594,24 +822,17 @@
                     </GroupBox>
                     <GroupBox Grid.Row="2" Grid.Column="2" Header="On screen">
                         <StackPanel>
-                            <CheckBox x:Name="OverlayCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed">
-                                <StackPanel>
-                                    <TextBlock Text="Pop-up when noise or EQ changes" FontSize="13" Foreground="White"/>
-                                    <TextBlock Text="Nothing-style dot-matrix note after a tap or the hotkey" Style="{StaticResource Meta}"/>
-                                </StackPanel>
-                            </CheckBox>
-                            <CheckBox x:Name="WidgetCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed">
-                                <StackPanel>
-                                    <TextBlock Text="Mini widget" FontSize="13" Foreground="White"/>
-                                    <TextBlock Text="Battery and noise mode, always on top. Drag it anywhere." Style="{StaticResource Meta}"/>
-                                </StackPanel>
-                            </CheckBox>
+                            <CheckBox ToolTip="Nothing-style dot-matrix note after a tap or the hotkey" x:Name="OverlayCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="ANC and EQ pop-ups"/>
+                            <CheckBox x:Name="AnimationsCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="Animations"/>
+                            <CheckBox ToolTip="Drag the battery row to move. Scroll for volume." x:Name="WidgetCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="Mini widget"/>
+                            <CheckBox ToolTip="Soft chimes for connect, noise mode, low battery and the sleep timer" x:Name="VoiceCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="Sounds in the buds"/>
+                            <CheckBox ToolTip="A quiet voice after the chime: left 80 percent, right 90 percent" x:Name="SpeakBatteryCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" Content="Spoken battery level"/>
+                            <Button Content="Play the sounds" Click="PlayChimes_Click" Style="{StaticResource SecondaryButton}"
+                                    HorizontalAlignment="Left" MinHeight="32" Padding="14,0" Margin="0,8,0,0"/>
                         </StackPanel>
                     </GroupBox>
                     <GroupBox Grid.Column="0" Header="My earbuds">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Body}" Margin="0,0,0,12"
-                                       Text="These connect by themselves whenever they're nearby."/>
                             <ListBox x:Name="RememberedList" MinHeight="44" MaxHeight="160"/>
                             <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                                 <Button x:Name="AddDeviceButton" Content="Add device" Click="AddDevice_Click" Margin="0,0,8,0"/>
@@ -625,19 +846,17 @@
                     <GroupBox Grid.Column="2" Header="App">
                         <StackPanel>
                             <CheckBox x:Name="AutoStartCheck" Checked="AutoStart_Changed" Unchecked="AutoStart_Changed"
-                                      Content="Start with Windows, in the tray"/>
+                                      Content="Start with Windows"/>
                             <CheckBox x:Name="TrayBatteryCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed"
                                       Content="Battery % on the tray icon"/>
                             <CheckBox x:Name="LowBatteryCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed"
-                                      Content="Notify me when a bud drops to 15%"/>
+                                      Content="Low battery alert at 15%"/>
                             <CheckBox x:Name="AncHotkeyCheck" Checked="AppSetting_Changed" Unchecked="AppSetting_Changed">
                                 <StackPanel>
                                     <TextBlock Text="Noise control hotkey" FontSize="13" Foreground="White"/>
                                     <TextBlock Text="Ctrl+Alt+N: ANC, Transparency, Off" Style="{StaticResource Meta}"/>
                                 </StackPanel>
                             </CheckBox>
-                            <TextBlock Style="{StaticResource Meta}" Margin="0,14,0,0"
-                                       Text="Right-click the tray icon for quick controls."/>
                             <TextBlock Style="{StaticResource Meta}" Margin="0,4,0,0"
                                        Text="Log file: %AppData%\NothingBuds\app.log"/>
                         </StackPanel>

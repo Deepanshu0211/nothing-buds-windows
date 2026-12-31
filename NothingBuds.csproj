@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -9,7 +9,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.1.1</Version>
+    <Version>2.0.3</Version>
     <AssemblyName>NothingBuds</AssemblyName>
     <RootNamespace>NothingBuds</RootNamespace>
     <!-- Single-file publish ready; tray autostart handled at runtime -->
@@ -29,6 +29,16 @@
     <Resource Include="Assets\Fonts\*.ttf" />
     <!-- Official buds renders (res/drawable) for the hero card -->
     <Resource Include="Assets\Buds\*.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Studio-Licenses.txt" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+    <PackageReference Include="System.Speech" Version="9.0.0" />
+    <PackageReference Include="Whisper.net" Version="1.9.0" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.0" />
   </ItemGroup>
 
 </Project>

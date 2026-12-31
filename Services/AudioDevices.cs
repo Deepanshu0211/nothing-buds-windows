@@ -39,12 +39,12 @@ public static class AudioDevices
         return list;
     }
 
-    public static string? DefaultOutputId()
+    public static string? DefaultOutputId(int role = RoleMultimedia)
     {
         var en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
         try
         {
-            if (en.GetDefaultAudioEndpoint(ERender, RoleMultimedia, out var dev) != 0) return null;
+            if (en.GetDefaultAudioEndpoint(ERender, role, out var dev) != 0) return null;
             dev.GetId(out string id);
             Marshal.ReleaseComObject(dev);
             return id;
@@ -53,11 +53,12 @@ public static class AudioDevices
     }
 
     /// <summary>Default for music and system sounds. Calls (communications role) are left alone.</summary>
-    public static bool SetDefaultOutput(string id)
+    public static bool SetDefaultOutput(string id, int? role = null)
     {
         var pc = (IPolicyConfig)new PolicyConfigClient();
         try
         {
+            if (role.HasValue) return pc.SetDefaultEndpoint(id, role.Value) == 0;
             return pc.SetDefaultEndpoint(id, RoleConsole) == 0
                  & pc.SetDefaultEndpoint(id, RoleMultimedia) == 0;
         }
@@ -184,6 +185,31 @@ public static class AudioDevices
         [PreserveSig] int GetPeakValue(out float peak);
     }
 
+    /// <summary>Master volume (0..1) of one output, or null if it can't be read.</summary>
+    public static float? GetVolume(string endpointId) => WithVolume(endpointId, v => { v.GetMasterVolumeLevelScalar(out float x); return (float?)x; });
+
+    public static bool SetVolume(string endpointId, float level) =>
+        WithVolume(endpointId, v => (float?)(v.SetMasterVolumeLevelScalar(Math.Clamp(level, 0, 1), Guid.Empty) == 0 ? 1 : 0)) == 1;
+
+    private static float? WithVolume(string endpointId, Func<IAudioEndpointVolume, float?> f)
+    {
+        var en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        try
+        {
+            if (en.GetDevice(endpointId, out var dev) != 0) return null;
+            try
+            {
+                var iid = typeof(IAudioEndpointVolume).GUID;
+                dev.Activate(ref iid, 0x17, IntPtr.Zero, out object o);
+                try { return f((IAudioEndpointVolume)o); }
+                finally { Marshal.ReleaseComObject(o); }
+            }
+            finally { Marshal.ReleaseComObject(dev); }
+        }
+        catch { return null; }
+        finally { Marshal.ReleaseComObject(en); }
+    }
+
     /// <summary>Left/right channel levels (0..1) of one output; 1/1 is normal.</summary>
     public static bool SetBalance(string endpointId, float left, float right)
     {
@@ -207,6 +233,39 @@ public static class AudioDevices
         }
         catch { return false; }
         finally { Marshal.ReleaseComObject(en); }
+    }
+
+    internal sealed class PeakReader : IDisposable
+    {
+        private IAudioMeterInformation? _meter;
+        internal PeakReader(string id)
+        {
+            var en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            try
+            {
+                if (en.GetDevice(id, out var device) != 0) return;
+                try
+                {
+                    var iid = typeof(IAudioMeterInformation).GUID;
+                    if (device.Activate(ref iid, 0x17, IntPtr.Zero, out var obj) == 0)
+                        _meter = (IAudioMeterInformation)obj;
+                }
+                finally { Marshal.ReleaseComObject(device); }
+            }
+            catch (COMException) { }
+            finally { Marshal.ReleaseComObject(en); }
+        }
+        internal float Read()
+        {
+            try { if (_meter != null && _meter.GetPeakValue(out float peak) == 0) return peak; }
+            catch (COMException) { }
+            return 0;
+        }
+        public void Dispose()
+        {
+            if (_meter != null) Marshal.ReleaseComObject(_meter);
+            _meter = null;
+        }
     }
 
     /// <summary>What is playing through one output right now: the peak sample (0..1),
@@ -291,7 +350,7 @@ public sealed class AudioAutoSwitch : IDisposable
                 _wasActive[r.Mac] = active;
                 if (_first) Log.Info($"Audio output for {r.Name}: {(ep == null ? "none" : $"{ep.Name}, active={active}")}");
                 // Act only on the off->on edge (not at app start), so a manual choice sticks.
-                if (_first || !active || was || ep == null || !AppSettings.Current.AutoSwitchAudio) continue;
+                if (StudioRoute.Active || _first || !active || was || ep == null || !AppSettings.Current.AutoSwitchAudio) continue;
                 if (AudioDevices.DefaultOutputId() == ep.Id) continue;
                 bool ok = AudioDevices.SetDefaultOutput(ep.Id);
                 Log.Info($"Audio output -> {ep.Name}: {(ok ? "ok" : "failed")}");

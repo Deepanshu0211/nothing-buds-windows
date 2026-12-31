@@ -1,4 +1,4 @@
-﻿using NothingBuds.Bluetooth;
+using NothingBuds.Bluetooth;
 using NothingBuds.Services;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     {
         _devices = devices;
         InitializeComponent();
+        InitMotion();
         SourceInitialized += (_, _) =>
         {
             // Dark title bar to match the app + Windows dark theme
@@ -41,7 +42,9 @@ public partial class MainWindow : Window
         InitProfileEditors();
         InitSmartFeatures();
         InitNowPlaying();
+        InitStudio();
         BuildScenes();
+        InitPremium();
 
         _devices.Changed += RefreshAll;
         _devices.ConnectedDevices.CollectionChanged += (_, _) =>
@@ -61,6 +64,7 @@ public partial class MainWindow : Window
         };
         Deactivated += (_, _) =>
         {
+            if (_studioDialog) return;
             ShowInTaskbar = false;
             Hide();
         };
@@ -123,6 +127,8 @@ public partial class MainWindow : Window
             foreach (var el in new UIElement[] { NoiseCard, FindButtons, RingStop, QuickCard, EqCard, BassCard, GestureCard, SceneCard, DualCard })
                 el.IsEnabled = live;
             UpdateLinkState(d, live);
+            SyncBudMotion(d, live);
+            SyncLastSeen(d);
             if (d == null)
             {
                 DeviceNameText.Text = _devices.Remembered.Count == 0 ? "No earbuds yet" : "Earbuds";
@@ -397,8 +403,8 @@ public partial class MainWindow : Window
         EqSliders.Opacity = custom ? 1 : 0.45;
         EqHint.Visibility = d.CustomSupported ? Visibility.Visible : Visibility.Collapsed;
         EqHint.Text = custom
-            ? "Your custom curve: drag a fader, from -6 to +6."
-            : "Your saved custom curve. Pick Custom to use and edit it.";
+            ? ""
+            : "Select Custom to edit.";
         if (!(EqTrackBass.IsMouseCaptured || EqTrackMid.IsMouseCaptured || EqTrackTreble.IsMouseCaptured))
         {
             _eqB = d.CustomBass;
@@ -448,8 +454,7 @@ public partial class MainWindow : Window
         double yc = y0 - v / 6.0 * travel;
         double top = Math.Min(yc, y0) - EqKnob / 2;
         double bottom = Math.Max(yc, y0) + EqKnob / 2;
-        fill.Height = bottom - top;
-        fill.Margin = new Thickness(0, top, 0, 0);
+        MoveFader(fill, bottom - top, top, track.IsMouseCaptured);
         PaintEqDots(tag, w, y0, travel);
     }
 
@@ -561,7 +566,7 @@ public partial class MainWindow : Window
                             TextBlock label, string name, int? v, bool charging)
     {
         if (figure != null) figure.Text = v.HasValue ? $"{v}%" : "—";
-        bar.Value = v ?? 0;
+        AnimateBattery(bar, v);
         bool low = v is <= 15 && !charging;
         bar.Foreground = low ? (System.Windows.Media.Brush)FindResource("RedBrush") : System.Windows.Media.Brushes.White;
         label.Text = charging && v.HasValue ? $"{name} · charging" : name;
@@ -592,6 +597,7 @@ public partial class MainWindow : Window
             (NavControls, PageControls, "Touch & remote"),
             (NavAuto, PageAuto, "Automation"),
             (NavHealth, PageHealth, "Health & stats"),
+            (NavLab, PageLab, "Studio"),
             (NavDevices, PageDevices, "Devices & app"),
         };
         foreach (var (nav, page, title) in pages)
@@ -617,7 +623,7 @@ public partial class MainWindow : Window
             _media.SessionsChanged += (_, _) => Dispatcher.BeginInvoke(new Action(RefreshNowPlaying));
             _media.CurrentSessionChanged += (_, _) => Dispatcher.BeginInvoke(new Action(RefreshNowPlaying));
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-            t.Tick += (_, _) => { if (IsVisible) RefreshNowPlaying(); };
+            t.Tick += (_, _) => { if (IsVisible || AppSettings.Current.Widget) RefreshNowPlaying(); };
             t.Start();
             RefreshNowPlaying();
         }
@@ -634,8 +640,9 @@ public partial class MainWindow : Window
         return _media.GetSessions().FirstOrDefault(s => !Ours(s));
     }
 
-    private async void RefreshNowPlaying()
+    internal async void RefreshNowPlaying()
     {
+        int request = ++_mediaRequest;
         try
         {
             var s = MusicSession();
@@ -644,10 +651,12 @@ public partial class MainWindow : Window
                 NowTitle.Text = "Nothing playing";
                 NowArtist.Text = "Start music in any app";
                 NowApp.Text = "";
-                NowPlayGlyph.Text = "\uE768";
+                NowPlayGlyph.Data = System.Windows.Media.Geometry.Parse("M0,0 L12,7 0,14 Z");
+                await PublishTrack(null, null, false);
                 return;
             }
             var props = await s.TryGetMediaPropertiesAsync();
+            if (request != _mediaRequest) return;
             var playing = s.GetPlaybackInfo().PlaybackStatus ==
                           Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             NowTitle.Text = string.IsNullOrWhiteSpace(props.Title) ? "Unknown track" : props.Title;
@@ -655,32 +664,30 @@ public partial class MainWindow : Window
             string app = s.SourceAppUserModelId;
             app = System.IO.Path.GetFileNameWithoutExtension(app.Split('!')[0]);
             NowApp.Text = playing ? $"Playing in {app}" : $"Paused in {app}";
-            NowPlayGlyph.Text = playing ? "\uE769" : "\uE768";
+            NowPlayGlyph.Data = System.Windows.Media.Geometry.Parse(playing ? "M0,0 H4 V14 H0 Z M8,0 H12 V14 H8 Z" : "M0,0 L12,7 0,14 Z");
+            await PublishTrack($"{app}|{props.Title}|{props.Artist}|{props.AlbumTitle}", props.Thumbnail, playing);
         }
         catch { }
     }
 
-    private async void NowPrev_Click(object sender, RoutedEventArgs e)
-    { var s = MusicSession(); if (s != null) await s.TrySkipPreviousAsync(); RefreshNowPlaying(); }
-    private async void NowNext_Click(object sender, RoutedEventArgs e)
-    { var s = MusicSession(); if (s != null) await s.TrySkipNextAsync(); RefreshNowPlaying(); }
-    private async void NowPlay_Click(object sender, RoutedEventArgs e)
-    { var s = MusicSession(); if (s != null) await s.TryTogglePlayPauseAsync(); RefreshNowPlaying(); }
+    private void NowPrev_Click(object sender, RoutedEventArgs e) => _ = TransportAsync(-1);
+    private void NowNext_Click(object sender, RoutedEventArgs e) => _ = TransportAsync(1);
+    private void NowPlay_Click(object sender, RoutedEventArgs e) => _ = TransportAsync(0);
 
     /// <summary>"Running for you": the automations that are on, as plain words.</summary>
     private void SyncAutoStatus()
     {
         var s = AppSettings.Current;
-        string On(bool b) => b ? "On" : "Off";
-        AutoStatus.ItemsSource = new List<Tuple<string, string>>
-        {
-            Tuple.Create("Smart auto-ANC", On(s.SmartAnc)),
-            Tuple.Create("PC remote", On(s.RemoteMode)),
-            Tuple.Create("Sound follows the buds", On(s.AutoSwitchAudio)),
-            Tuple.Create("Pause when taken off", On(s.PauseOnRemove)),
-            Tuple.Create("Walk-away lock", On(s.WalkAwayLock)),
-            Tuple.Create("Per-app profiles", s.AppProfiles.Count == 0 ? "None" : $"{s.AppProfiles.Count} app{(s.AppProfiles.Count == 1 ? "" : "s")}"),
-        };
+        var active = new List<string>();
+        if (s.SmartAnc) active.Add("Auto ANC");
+        if (s.Conversation) active.Add("Conversation");
+        if (s.RemoteMode) active.Add("PC remote");
+        if (s.AutoSwitchAudio) active.Add("Auto audio");
+        if (s.PauseOnRemove) active.Add("Auto-pause");
+        if (s.WalkAwayLock) active.Add("Walk-away lock");
+        if (s.GameMode) active.Add("Game mode");
+        if (s.AppProfiles.Count > 0) active.Add($"Profiles ({s.AppProfiles.Count})");
+        AutoStatus.ItemsSource = active.Count == 0 ? new[] { "None active" } : active.ToArray();
     }
 
     /// <summary>Radar rings: 0 lit = no signal, 5 = right here. Lit rings use the data red.</summary>
@@ -972,7 +979,7 @@ public partial class MainWindow : Window
             _lastScan = await _devices.ScanForNothingDevicesAsync(s => ScanStatus.Text = s);
             if (_lastScan.Count == 0)
             {
-                ScanStatus.Text = "No Nothing/CMF buds found. Pair them in Windows Bluetooth settings first (case open, setup button 2s), then scan again.";
+                ScanStatus.Text = "Pair in Windows Bluetooth settings and retry.";
                 ScanResults.Visibility = Visibility.Collapsed;
             }
             else
@@ -1097,9 +1104,13 @@ public partial class MainWindow : Window
         s.SmartAnc = SmartAncCheck.IsChecked == true;
         s.RemoteMode = RemoteCheck.IsChecked == true;
         s.GameMode = GameModeCheck.IsChecked == true;
+        s.Conversation = ConversationCheck.IsChecked == true;
+        s.Voice = VoiceCheck.IsChecked == true;
+        s.SpeakBattery = SpeakBatteryCheck.IsChecked == true;
         s.PauseOnRemove = PauseRemoveCheck.IsChecked == true;
         s.Overlay = OverlayCheck.IsChecked == true;
         s.Widget = WidgetCheck.IsChecked == true;
+        s.Animations = AnimationsCheck.IsChecked == true;
         s.HearingGuard = HearingCheck.IsChecked == true;
         s.WeeklyReport = ReportCheck.IsChecked == true;
         s.Save();
@@ -1178,7 +1189,7 @@ public partial class MainWindow : Window
     {
         if (ProfileApp.SelectedItem is not string app)
         {
-            ProfileStatus.Text = "Pick an app first. It has to be open to appear in the list.";
+            ProfileStatus.Text = "Choose a running app.";
             return;
         }
         var eq = ProfileEq.SelectedItem as ComboBoxItem;
@@ -1195,7 +1206,7 @@ public partial class MainWindow : Window
         if (i >= 0) list[i] = rule; else list.Add(rule);
         AppSettings.Current.Save();
         RefreshProfileList();
-        ProfileStatus.Text = $"Saved. Takes effect next time {app} comes to the front.";
+        ProfileStatus.Text = $"Saved for {app}.";
     }
 
     private void ProfileRemove_Click(object sender, RoutedEventArgs e)
@@ -1250,7 +1261,7 @@ public partial class MainWindow : Window
         {
             RadarText.Text = BudsRadar.Describe(dbm);
             PaintRadar(dbm);
-            RadarSub.Text = $"Signal {dbm:F0} dBm · more rings = closer";
+            RadarSub.Text = $"{dbm:F0} dBm";
         });
     }
 
@@ -1270,9 +1281,14 @@ public partial class MainWindow : Window
             SmartAncCheck.IsChecked = s.SmartAnc;
             RemoteCheck.IsChecked = s.RemoteMode;
             GameModeCheck.IsChecked = s.GameMode;
+            ConversationCheck.IsChecked = s.Conversation;
+            VoiceCheck.IsChecked = s.Voice;
+            SpeakBatteryCheck.IsChecked = s.SpeakBattery;
             PauseRemoveCheck.IsChecked = s.PauseOnRemove;
             OverlayCheck.IsChecked = s.Overlay;
-            WidgetCheck.IsChecked = s.Widget;
+            WidgetCheck.IsChecked = LabWidget.IsChecked = s.Widget;
+            SideIsland.IsChecked = s.DynamicIsland;
+            AnimationsCheck.IsChecked = s.Animations;
             HearingCheck.IsChecked = s.HearingGuard;
             ReportCheck.IsChecked = s.WeeklyReport;
             SmartAncSlider.Value = s.SmartAncThreshold;
@@ -1299,7 +1315,7 @@ public partial class MainWindow : Window
             radar.Stop();
             _radarTimer?.Stop();
             RadarText.Text = "Off";
-            RadarSub.Text = "Start it, then walk around.";
+            RadarSub.Text = "";
             PaintRadar(null);
             RadarButton.Content = "Start radar";
             return;
@@ -1315,8 +1331,9 @@ public partial class MainWindow : Window
             return;
         }
         RadarButton.Content = "Stop radar";
+        PulseRadar();
         RadarText.Text = "Searching…";
-        RadarSub.Text = "Listening for your buds";
+        RadarSub.Text = "";
         PaintRadar(null);
         _radarTimer ??= new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _radarTimer.Tick -= RadarTimer_Tick;
@@ -1326,11 +1343,12 @@ public partial class MainWindow : Window
 
     private void RadarTimer_Tick(object? sender, EventArgs e)
     {
+        PulseRadar();
         var last = TheApp.Radar.LastSeen;
         if (last != DateTime.MinValue && DateTime.UtcNow - last < TimeSpan.FromSeconds(6)) return;
         RadarText.Text = "No signal";
         PaintRadar(null);
-        RadarSub.Text = "Nothing heard for a few seconds. In the closed case, flat, or out of range: try another room.";
+        RadarSub.Text = "Move closer or open the case.";
     }
 
     // ----- page switch from outside (notification clicks) -----
@@ -1514,7 +1532,7 @@ public partial class MainWindow : Window
         var top = new StackPanel { Orientation = Orientation.Horizontal };
         top.Children.Add(FigureText($"{dose * 100:F0}%"));
         HearingBody.Children.Add(top);
-        HearingBody.Children.Add(MetaText("of the safe listening for the last 7 days"));
+        HearingBody.Children.Add(MetaText("Estimated weekly exposure"));
         HearingBody.Children.Add(new System.Windows.Controls.ProgressBar
         {
             Minimum = 0, Maximum = 1, Value = Math.Min(dose, 1), Height = 6, Margin = new Thickness(0, 10, 0, 0),
@@ -1525,10 +1543,10 @@ public partial class MainWindow : Window
         HearingBody.Children.Add(KeyValue("Listening", Insights.Hours(today.ListenSec)));
         HearingBody.Children.Add(KeyValue("Average level", today.ListenSec > 0 ? $"about {today.AvgDb:F0} dB" : "—"));
         HearingBody.Children.Add(KeyValue("Right now", usage.NowDb is double nd ? $"about {nd:F0} dB" : "Silent"));
-        HearingBody.Children.Add(SectionText("Daily share of the weekly limit"));
+        HearingBody.Children.Add(SectionText("Daily exposure"));
         HearingBody.Children.Add(Columns(last7.Select(t => Day(t).Dose * 100).ToList(), last7.Select(Dl).ToList(),
                                          Math.Max(20, last7.Max(t => Day(t).Dose * 100)), limit: 100.0 / 7 * 1.5));
-        HearingBody.Children.Add(MetaText("Estimated from the volume and what's playing, assuming about 100 dB at full volume. WHO guideline: 80 dB for 40 hours a week; every +3 dB halves the safe time.", 10));
+        HearingBody.Children.Add(MetaText("Uncalibrated estimate. Actual exposure may differ.", 10));
 
         // --- this week ---
         var ws = Insights.WeekStart(now);
@@ -1538,16 +1556,16 @@ public partial class MainWindow : Window
         ReportBody.Children.Clear();
         ReportBody.Children.Add(FigureText(Insights.Hours(weekSec)));
         ReportBody.Children.Add(MetaText(lastWeekSec > 0 ? $"listened since Monday · {Insights.Hours(lastWeekSec)} last week"
-                                                         : "listened since Monday · no data for last week"));
+                                                         : "Since Monday"));
         ReportBody.Children.Add(Columns(weekDays.Select(t => Day(t).ListenSec / 3600).ToList(), weekDays.Select(Dl).ToList(),
                                         Math.Max(1, weekDays.Max(t => Day(t).ListenSec / 3600))));
         ReportBody.Children.Add(SectionText("Top apps"));
         var apps = weekDays.SelectMany(t => Day(t).AppSec).GroupBy(kv => kv.Key)
                            .Select(g => (name: g.Key, sec: g.Sum(kv => kv.Value))).OrderByDescending(x => x.sec).Take(4).ToList();
-        if (apps.Count == 0) ReportBody.Children.Add(MetaText("Nothing played through the buds yet this week."));
+        if (apps.Count == 0) ReportBody.Children.Add(MetaText("No playback yet"));
         foreach (var (name, sec) in apps)
             ReportBody.Children.Add(BarRow(name, Insights.Hours(sec), sec / apps[0].sec));
-        ReportBody.Children.Add(SectionText("Noise control while listening"));
+        ReportBody.Children.Add(SectionText("Noise modes"));
         var anc = weekDays.SelectMany(t => Day(t).AncSec).GroupBy(kv => kv.Key)
                           .ToDictionary(g => g.Key, g => g.Sum(kv => kv.Value));
         double ancTotal = anc.Values.Sum();
@@ -1562,12 +1580,12 @@ public partial class MainWindow : Window
         cyc.Children.Add(FigureText($"{(cl + cr) / 2:F1}"));
         BatteryBody.Children.Add(cyc);
         BatteryBody.Children.Add(MetaText($"charge cycles since {s.Since:d MMM} · left {cl:F1}, right {cr:F1}"));
-        BatteryBody.Children.Add(SectionText("Battery used per hour of listening"));
+        BatteryBody.Children.Add(SectionText("Drain per hour"));
         var weeks = Enumerable.Range(0, 6).Select(i => ws.AddDays(-7 * (5 - i))).ToList();
         var drains = weeks.Select(w => (w, rate: Insights.DrainPerHour(s, w))).ToList();
         var known = drains.Where(x => x.rate.HasValue).ToList();
         if (known.Count == 0)
-            BatteryBody.Children.Add(MetaText("Needs at least an hour of listening and a 5% drop in a week. Check back after a few days."));
+            BatteryBody.Children.Add(MetaText("Needs 1 h of playback and 5% drain."));
         double maxRate = known.Count > 0 ? known.Max(x => x.rate!.Value) : 1;
         foreach (var (w, rate) in drains.Where(x => x.rate.HasValue))
             BatteryBody.Children.Add(BarRow(w == ws ? "This week" : $"Week of {w:d MMM}", $"{rate:F1}% / h", rate!.Value / maxRate));
@@ -1576,8 +1594,8 @@ public partial class MainWindow : Window
             double first = known.First().rate!.Value, latest = known.Last().rate!.Value;
             double change = (latest - first) / first * 100;
             BatteryBody.Children.Add(MetaText(Math.Abs(change) < 10
-                ? "Draining about the same as when tracking began."
-                : change > 0 ? $"Draining {change:F0}% faster than when tracking began. Worth noting for a warranty claim if it keeps rising."
+                ? "Stable drain rate"
+                : change > 0 ? $"Draining {change:F0}% faster since tracking began."
                              : $"Draining {-change:F0}% slower than when tracking began.", 6));
         }
         var lastSample = s.Battery.LastOrDefault();
@@ -1585,5 +1603,90 @@ public partial class MainWindow : Window
         BatteryBody.Children.Add(KeyValue("Left", lastSample?.L is int l ? $"{l}%{(lastSample.ChgL ? " · charging" : "")}" : "—"));
         BatteryBody.Children.Add(KeyValue("Right", lastSample?.R is int r ? $"{r}%{(lastSample.ChgR ? " · charging" : "")}" : "—"));
         BatteryBody.Children.Add(KeyValue("Recorded", lastSample != null ? lastSample.T.ToString("ddd HH:mm") : "—"));
+    }
+
+    // ----- premium: tuned curves, hearing test, sleep timer, last seen -----
+    private System.Windows.Threading.DispatcherTimer? _sleepTick;
+
+    private void InitPremium()
+    {
+        BuildTunedGrid();
+        foreach (int m in new[] { 15, 30, 45, 60 })
+        {
+            int mins = m;
+            var b = new System.Windows.Controls.Button { Content = $"{mins} min", Style = (Style)FindResource("SecondaryButton"),
+                                                         MinHeight = 32, Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(4) };
+            b.Click += (_, _) => TheApp.Sleep.Start(mins);
+            SleepGrid.Children.Add(b);
+        }
+        var cancel = new System.Windows.Controls.Button { Content = "Off", Style = (Style)FindResource("DangerButton"),
+                                                          MinHeight = 32, Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(4) };
+        cancel.Click += (_, _) => TheApp.Sleep.Cancel();
+        SleepGrid.Children.Add(cancel);
+        TheApp.Sleep.Changed += () => Dispatcher.BeginInvoke(SyncSleep);
+        _sleepTick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _sleepTick.Tick += (_, _) => { if (TheApp.Sleep.Running) SyncSleep(); };
+        _sleepTick.Start();
+        SyncSleep();
+    }
+
+    private void SyncSleep()
+    {
+        var end = TheApp.Sleep.EndsAt;
+        SleepState.Text = end is DateTime e ? $"{Math.Max(0, (e - DateTime.Now).TotalMinutes):F0} min left, ends {e:HH:mm}" : "Off";
+    }
+
+    private void BuildTunedGrid()
+    {
+        TunedGrid.Children.Clear();
+        var curves = TunedEq.All.ToList();
+        var h = AppSettings.Current.HearingEq;
+        if (h is { Length: 3 }) curves.Insert(0, new TunedEq.Curve("My ears", "From your hearing test", h[0], h[1], h[2]));
+        foreach (var c in curves.Take(8))
+        {
+            var curve = c;
+            var b = new System.Windows.Controls.Button
+            {
+                Content = curve.Name, Style = (Style)FindResource("SecondaryButton"), MinHeight = 32,
+                Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(4),
+                ToolTip = $"{curve.Note}  (bass {curve.Bass:+0;-0;0}, mid {curve.Mid:+0;-0;0}, treble {curve.Treble:+0;-0;0})",
+            };
+            b.Click += async (_, _) =>
+            {
+                var d = _devices.ActiveDevice;
+                if (d != null) await TunedEq.ApplyAsync(d, curve.Bass, curve.Mid, curve.Treble, curve.Name);
+            };
+            TunedGrid.Children.Add(b);
+        }
+        HearingNote.Text = AppSettings.Current.HearingEqDate is DateTime t
+            ? $"Tuned {t:d MMM}"
+            : "";
+    }
+
+    /// <summary>Preview every chime, one after another.</summary>
+    private async void PlayChimes_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var c in new[] { Chime.Connected, Chime.Anc, Chime.Transparency, Chime.Off, Chime.LowBattery, Chime.Blip, Chime.Disconnected })
+        {
+            Chimes.Play(c);
+            await Task.Delay(1300);
+        }
+    }
+
+    private void HearingTest_Click(object sender, RoutedEventArgs e)
+    {
+        var d = _devices.ActiveDevice;
+        if (d == null || !d.Connected) return;
+        var w = new HearingTestWindow(d) { Owner = this };
+        w.Closed += (_, _) => BuildTunedGrid();
+        w.ShowDialog();
+    }
+
+    private void SyncLastSeen(EarDevice? d)
+    {
+        if (d != null && d.Connected) { LastSeenText.Text = "Connected now"; return; }
+        string? mac = d?.Mac ?? _devices.Remembered.FirstOrDefault()?.Mac;
+        LastSeenText.Text = mac != null && AppSettings.Current.LastSeen.TryGetValue(mac, out var i)
+            ? LastSeen.Describe(i) : "";
     }
 }

@@ -1,4 +1,4 @@
-﻿// App lifecycle: single MainWindow hidden to tray, auto-connect on start,
+// App lifecycle: single MainWindow hidden to tray, auto-connect on start,
 // left-click tray icon reopens window centered. Close (X), minimize, or
 // focus loss hides (taskbar entry only while active); Exit quits.
 
@@ -20,6 +20,7 @@ public partial class App : System.Windows.Application
     public MediaRemote Remote { get; private set; } = null!;
     public BudsRadar Radar { get; } = new();
     public Usage Usage { get; private set; } = null!;
+    public SleepTimer Sleep { get; private set; } = null!;
     private GameMode? _gameMode;
     private string? _balloonTarget; // page to open when the notification is clicked
     private NothingBuds.Bluetooth.EarDevice? _trayDevice;
@@ -35,6 +36,12 @@ public partial class App : System.Windows.Application
 
     protected override async void OnStartup(System.Windows.StartupEventArgs e)
     {
+        if (e.Args is ["--watch-mix", var parent, var lease] && int.TryParse(parent, out int pid) && Guid.TryParse(lease, out var token))
+        {
+            StudioRoute.Watch(pid, token);
+            Shutdown();
+            return;
+        }
         _instanceMutex = new System.Threading.Mutex(true, InstanceName, out bool firstInstance);
         if (!firstInstance)
         {
@@ -57,6 +64,7 @@ public partial class App : System.Windows.Application
 
         base.OnStartup(e);
         Log.Info("OnStartup");
+        StudioRoute.Recover();
         DispatcherUnhandledException += (_, ev) =>
         {
             Log.Info("UI crash: " + ev.Exception);
@@ -71,6 +79,7 @@ public partial class App : System.Windows.Application
         SmartAnc = new SmartAnc(Devices);
         Remote = new MediaRemote();
         Usage = new Usage(Devices);
+        Sleep = new SleepTimer(Devices);
         _main = new MainWindow(Devices);
         _main.Hide();
 
@@ -99,14 +108,19 @@ public partial class App : System.Windows.Application
         Devices.ConnectedDevices.CollectionChanged += (_, ev) =>
         {
             foreach (NothingBuds.Bluetooth.EarDevice d in ev.NewItems ?? Array.Empty<object>())
+            {
+                Dispatcher.BeginInvoke(() => OnPairConnectionChanged(d));
                 d.PropertyChanged += (snd, pe) =>
                 {
+                    if (snd is NothingBuds.Bluetooth.EarDevice cd && pe.PropertyName == "Connected")
+                        Dispatcher.BeginInvoke(() => OnPairConnectionChanged(cd));
                     if (snd is NothingBuds.Bluetooth.EarDevice dd && pe.PropertyName is "Connected" or "ChargingLeft" or "ChargingRight" or "BothWorn")
                     {
                         string prop = pe.PropertyName!;
                         Dispatcher.BeginInvoke(() => _autoPause?.OnDeviceChanged(dd, prop));
                     }
                 };
+            }
         };
         _autoPause.Notice += msg => Dispatcher.BeginInvoke(() =>
         {
@@ -179,19 +193,22 @@ public partial class App : System.Windows.Application
     {
         var s = AppSettings.Current;
         _hotkey?.SetEnabled(s.AncHotkey);
-        SmartAnc.SetEnabled(s.SmartAnc);
+        SmartAnc.SetEnabled(s.SmartAnc || s.Conversation || s.AmbientVolume); // one mic loop serves both
         Remote.SetEnabled(s.RemoteMode);
         if (s.Widget)
         {
             if (_widget == null)
             {
-                _widget = new BudsWidget();
+                _widget = new BudsWidget(_main!);
                 _widget.OpenRequested += ShowCentered;
             }
             _widget.Update(Devices.ActiveDevice);
             if (!_widget.IsVisible) _widget.Show();
         }
         else _widget?.Hide();
+        _widget?.ApplyIslandMode();
+        _widget?.ApplyMotion();
+        _main?.ApplyMotion();
     }
 
     // ----- dot-matrix pop-up -----
@@ -213,6 +230,7 @@ public partial class App : System.Windows.Application
             bool changed = _shownAnc != null && _shownAnc != d.Anc;
             _shownAnc = d.Anc;
             if (!changed || settling) return;
+            if (_main?.IsActive != true) Announce.Anc(d.Anc);
             Flash(d.Anc switch
             {
                 NothingBuds.Bluetooth.AncMode.Transparency => "TRANSPARENCY",
@@ -295,6 +313,15 @@ public partial class App : System.Windows.Application
             }
             menu.Items.Add(scenes);
         }
+        var sleep = new System.Windows.Forms.ToolStripMenuItem(Sleep.Running ? $"Sleep timer (ends {Sleep.EndsAt:HH:mm})" : "Sleep timer");
+        foreach (int m in new[] { 15, 30, 45, 60 })
+        {
+            int mins = m;
+            sleep.DropDownItems.Add(Item($"{mins} minutes", () => Sleep.Start(mins)));
+        }
+        if (Sleep.Running) sleep.DropDownItems.Add(Item("Cancel", () => Sleep.Cancel()));
+        menu.Items.Add(sleep);
+        menu.Items.Add(Item("Dynamic Island", () => { s.DynamicIsland = !s.DynamicIsland; s.Save(); }, s.DynamicIsland));
         menu.Items.Add(Item("Mini widget", () => { s.Widget = !s.Widget; s.Save(); }, s.Widget));
         menu.Items.Add(Item("Smart auto-ANC", () => { s.SmartAnc = !s.SmartAnc; s.Save(); }, s.SmartAnc));
         menu.Items.Add(Item("Game mode", () => { s.GameMode = !s.GameMode; s.Save(); }, s.GameMode));
@@ -321,8 +348,20 @@ public partial class App : System.Windows.Application
         UpdateTrayText();
     }
 
+    /// <summary>Last seen + "Connected. Left 80 percent, right 90 percent." in the buds.</summary>
+    private async void OnPairConnectionChanged(NothingBuds.Bluetooth.EarDevice d)
+    {
+        LastSeen.Record(d, d.Connected);
+        if (!d.Connected) return;
+        await Task.Delay(3500); // let the battery reading arrive first
+        if (!d.Connected) return;
+        Announce.Connected(d.BatteryLeft, d.BatteryRight);
+        LastSeen.Record(d, true);
+    }
+
     public void Notify(string title, string body, string? page = null)
     {
+        if (_main?.Focusing == true && page != "Health") return;
         _balloonTarget = page;
         _tray?.ShowBalloonTip(6000, title, body, System.Windows.Forms.ToolTipIcon.Info);
     }
@@ -340,7 +379,7 @@ public partial class App : System.Windows.Application
         Notify("Your weekly earbuds report", $"You listened {Insights.Hours(sec)} this week. Click to see the details.", "Health");
     }
 
-    private static string ForegroundProcess()
+    internal static string ForegroundProcess()
     {
         try
         {
@@ -434,6 +473,8 @@ public partial class App : System.Windows.Application
             string key = a.Mac + side;
             if (lvl == null) return;
             if (charging || lvl > 20) { _lowAlerted.Remove(key); return; }
+            if (lvl <= 15 && _lowAlerted.Contains(key) == false)
+                Announce.LowBattery(side, lvl.Value);
             if (lvl <= 15 && _lowAlerted.Add(key))
                 _tray?.ShowBalloonTip(5000, "Earbuds battery low",
                     $"{a.Profile.MarketingName}: {side} bud at {lvl}%", System.Windows.Forms.ToolTipIcon.Warning);
@@ -485,6 +526,7 @@ public partial class App : System.Windows.Application
 
     private void Quit()
     {
+        _main?.StopStudio();
         _hotkey?.Dispose();
         _foreground?.Dispose();
         _audioSwitch?.Dispose();
@@ -502,6 +544,7 @@ public partial class App : System.Windows.Application
     {
         Usage?.Save();
         if (_tray != null) _tray.Visible = false;
+        _main?.StopStudio();
         Devices.Dispose();
         base.OnExit(e);
     }

@@ -30,6 +30,7 @@ public sealed class DayStats
 
 public sealed class BatterySample
 {
+    public string? Mac {get;set;}
     public DateTime T { get; set; }
     public int? L { get; set; }
     public int? R { get; set; }
@@ -92,9 +93,9 @@ public sealed class Usage : IDisposable
         lock (_lock)
         {
             var last = _s.Battery.LastOrDefault();
-            if (last != null && last.L == d.BatteryLeft && last.R == d.BatteryRight &&
+            if (last != null && last.Mac == d.Mac && last.L == d.BatteryLeft && last.R == d.BatteryRight &&
                 last.ChgL == d.ChargingLeft && last.ChgR == d.ChargingRight) return;
-            _s.Battery.Add(new BatterySample { T = DateTime.Now, L = d.BatteryLeft, R = d.BatteryRight,
+            _s.Battery.Add(new BatterySample { Mac=d.Mac, T = DateTime.Now, L = d.BatteryLeft, R = d.BatteryRight,
                                                ChgL = d.ChargingLeft, ChgR = d.ChargingRight });
             var cutoff = DateTime.Now.AddDays(-120);
             _s.Battery.RemoveAll(b => b.T < cutoff);

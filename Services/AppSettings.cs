@@ -52,6 +52,16 @@ public sealed class Scene
     }
 }
 
+/// <summary>Where and when a pair was last connected, for the Find card.</summary>
+public sealed class LastSeenInfo
+{
+    public DateTime Time { get; set; }
+    public bool Connected { get; set; }
+    public string? Network { get; set; }
+    public int? Left { get; set; }
+    public int? Right { get; set; }
+}
+
 public sealed class AppSettings
 {
     public bool TrayBattery { get; set; } = true;
@@ -66,6 +76,27 @@ public sealed class AppSettings
     public Dictionary<string, string> RemoteMap { get; set; } = new();
     public List<AppProfileRule> AppProfiles { get; set; } = new();
     public bool Overlay { get; set; } = true;          // dot-matrix pop-up on ANC / EQ changes
+    public bool Animations { get; set; } = true;
+    public int IslandSkin { get; set; }
+    public bool CallWatch { get; set; }
+    public bool AmbientVolume { get; set; }
+    public List<string> Favorites { get; set; } = new();
+    public int[] StudioBands { get; set; } = new int[10];
+    public bool SystemMix {get;set;}
+    public bool CameraPreviewEnabled { get; set; } = true;
+    public string CameraDevice { get; set; } = "";
+    public string CameraName { get; set; } = "";
+    public bool AutoSound {get;set;}
+    public bool DeepBass {get;set;}
+    public bool SmartLevel {get;set;}
+    public int EnvironmentIndex {get;set;}
+    public int ArenaIndex {get;set;}
+    public bool IslandFullscreen {get;set;}
+    public int StudioModes { get; set; }
+    public List<string> Drops { get; set; } = new();
+    public bool DynamicIsland { get; set; } = true;
+    public bool WidgetLocked { get; set; }
+    public WidgetParts WidgetDetails { get; set; } = WidgetParts.Standard;
     public bool Widget { get; set; }                   // always-on-top battery pill
     public double? WidgetLeft { get; set; }
     public double? WidgetTop { get; set; }
@@ -74,6 +105,13 @@ public sealed class AppSettings
     public bool WeeklyReport { get; set; } = true;
     public string? LastReportWeek { get; set; }        // ISO week the Sunday notice was shown
     public bool GameMode { get; set; }
+    public bool Voice { get; set; } = true;            // chimes for connect, noise mode, battery
+    public bool SpeakBattery { get; set; }             // also say the battery level (softer voice)
+    public bool Conversation { get; set; }             // conversation awareness (PC mic)
+    public int SleepMinutes { get; set; } = 30;
+    public int[]? HearingEq { get; set; }              // bass, mid, treble from the hearing test
+    public DateTime? HearingEqDate { get; set; }
+    public Dictionary<string, LastSeenInfo> LastSeen { get; set; } = new();
     public bool PauseOnRemove { get; set; } = true;    // pause all media when buds go in the case / disconnect
     public bool BalanceResetDone { get; set; }         // one-time: undo the head-tracking test's L/R balance
     public List<Scene> Scenes { get; set; } = Scene.Defaults();

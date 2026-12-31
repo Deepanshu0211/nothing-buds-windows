@@ -8,7 +8,7 @@
   Output: installer\NothingBuds-Setup-<version>.exe and installer\NothingBuds-Uninstall-<version>.exe
   Usage:  powershell -ExecutionPolicy Bypass -File build-installer.ps1 [-Version 1.2.1]
 #>
-param([string]$Version = "1.2.1")
+param([string]$Version = "2.0.3")
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force installer | Out-Null

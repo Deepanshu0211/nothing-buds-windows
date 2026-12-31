@@ -1,4 +1,4 @@
-﻿<Application x:Class="NothingBuds.App"
+<Application x:Class="NothingBuds.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- True-black flat dashboard (Nothing brand kept):
@@ -424,7 +424,7 @@
                                 </Grid>
                             </Border>
                             <Popup x:Name="Drop" IsOpen="{TemplateBinding IsDropDownOpen}"
-                                   Placement="Bottom" AllowsTransparency="True" PopupAnimation="Fade"
+                                   Placement="Bottom" AllowsTransparency="True" PopupAnimation="None"
                                    StaysOpen="False" MaxHeight="280" MinWidth="{TemplateBinding ActualWidth}">
                                 <Border Background="#1C1C1C" BorderBrush="#333333" BorderThickness="1"
                                         CornerRadius="10" Padding="4" Margin="0,4,0,0">

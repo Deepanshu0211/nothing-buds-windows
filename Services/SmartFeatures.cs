@@ -139,7 +139,10 @@ public sealed class SmartAnc : IDisposable
                 double floor = sorted[(int)(sorted.Count * 0.3)];
                 double thr = AppSettings.Current.SmartAncThreshold;
                 string now = floor > thr ? "loud" : floor < thr - 8 ? "quiet" : state;
-                Level?.Invoke(floor, now == "" ? "…" : now);
+                Level?.Invoke(floor, _inConversation ? "conversation" : now == "" ? "…" : now);
+                if (AppSettings.Current.Conversation) Converse(levels, floor);
+                else if (_inConversation) EndConversation();
+                if (!AppSettings.Current.SmartAnc || _inConversation) continue;
                 if (now == "" || now == state) { pending = ""; continue; }
                 if (now != pending) { pending = now; pendingSince = DateTime.UtcNow; continue; }
                 // Must hold 6 s, and at most one switch per 20 s, so it never flaps.
@@ -164,9 +167,55 @@ public sealed class SmartAnc : IDisposable
                 if (datas[i] != IntPtr.Zero) Marshal.FreeHGlobal(datas[i]);
             }
             waveInClose(h);
+            EndConversation();
             Log.Info("Smart ANC off");
         }
     }
+
+    // ----- conversation awareness -----
+    private bool _inConversation;
+    private DateTime _lastSpeech = DateTime.MinValue;
+    private AncMode _ancBefore;
+    private float? _volBefore;
+    private string? _convEndpoint;
+
+    /// <summary>Speech is bursty and well above the room's steady floor: if at least half of
+    /// the last 1.5 s sits 12 dB over the floor, someone is talking. 7 s of quiet ends it.</summary>
+    private void Converse(Queue<double> levels, double floor)
+    {
+        var recent = levels.Skip(Math.Max(0, levels.Count - 15)).ToList();
+        int loud = recent.Count(v => v > floor + 12);
+        bool talking = recent.Count >= 10 && loud >= recent.Count / 2;
+        if (talking) _lastSpeech = DateTime.UtcNow;
+        var d = _devices.ActiveDevice;
+        if (talking && !_inConversation && d?.Connected == true)
+        {
+            _inConversation = true;
+            _ancBefore = d.Anc;
+            _convEndpoint = AudioDevices.BudsOutput(d.Name)?.Id;
+            _volBefore = _convEndpoint != null ? AudioDevices.GetVolume(_convEndpoint) : null;
+            if (d.Profile.HasAnc && d.Anc != AncMode.Transparency) _ = d.SetAncAsync(AncMode.Transparency);
+            if (_convEndpoint != null && _volBefore is float v) AudioDevices.SetVolume(_convEndpoint, v * 0.35f);
+            Log.Info("Conversation: started, Transparency on, music ducked");
+            Conversation?.Invoke(true);
+        }
+        else if (_inConversation && DateTime.UtcNow - _lastSpeech > TimeSpan.FromSeconds(7)) EndConversation();
+    }
+
+    private void EndConversation()
+    {
+        if (!_inConversation) return;
+        _inConversation = false;
+        var d = _devices.ActiveDevice;
+        if (d?.Connected == true && d.Profile.HasAnc && d.Anc == AncMode.Transparency && _ancBefore != AncMode.Transparency)
+            _ = d.SetAncAsync(_ancBefore);
+        if (_convEndpoint != null && _volBefore is float v) AudioDevices.SetVolume(_convEndpoint, v);
+        Log.Info("Conversation: ended, settings restored");
+        Conversation?.Invoke(false);
+    }
+
+    /// <summary>True when a conversation starts, false when it ends.</summary>
+    public event Action<bool>? Conversation;
 
     /// <summary>The PC's own mic. Never a Bluetooth headset mic: opening that
     /// would drop the buds into low-quality call mode.</summary>

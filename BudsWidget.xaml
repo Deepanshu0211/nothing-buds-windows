@@ -1,0 +1,48 @@
+<Window x:Class="NothingBuds.BudsWidget"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:NothingBuds"
+ Width="356" Height="282" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
+ Background="Transparent" Topmost="True" ShowActivated="False" ShowInTaskbar="False">
+ <Grid>
+  <Border x:Name="Pill" Width="300" Height="42" CornerRadius="21" VerticalAlignment="Bottom"
+   Background="#090909" BorderThickness="1" BorderBrush="#393939" ClipToBounds="True">
+   <Grid ClipToBounds="True">
+    <Grid x:Name="Grip" Height="40" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeAll"
+     ToolTip="Drag to move · double-click to open · right-click for options · scroll for volume">
+     <local:WidgetStrip x:Name="Strip"/>
+    </Grid>
+    <StackPanel x:Name="Details" Visibility="Collapsed" Height="232" VerticalAlignment="Bottom" Margin="18,0,18,0">
+     <Grid x:Name="Track" Background="Transparent" Cursor="Hand" ToolTip="Swipe left for next, right for previous">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <local:RecordDisc x:Name="Disc" Width="60" Height="60" HorizontalAlignment="Left"/>
+      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+       <TextBlock x:Name="TitleLine" FontWeight="SemiBold" FontSize="15" Foreground="White" TextTrimming="CharacterEllipsis"/>
+       <TextBlock x:Name="ArtistLine" FontSize="12" Foreground="#B8B8B8" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+     </Grid>
+     <DockPanel Margin="0,7,0,0">
+       <TextBlock x:Name="Elapsed" Foreground="White" VerticalAlignment="Center" Width="48"/>
+       <Button x:Name="Like" MinHeight="0" DockPanel.Dock="Right" Width="35" Height="28" Padding="0" Style="{StaticResource SecondaryButton}" ToolTip="Save track" Click="LikeClick"><Path Data="M8,15 L1,8 C-3,1 5,-2 8,3 C11,-2 19,1 15,8 Z" Stroke="White" x:Name="Heart" Stretch="Uniform" Width="16" Height="15"/></Button>
+       <Slider x:Name="Seek" Margin="0,0,10,0" PreviewMouseLeftButtonUp="SeekEnd"/>
+     </DockPanel>
+     <DockPanel Margin="0,5,0,0" Height="30">
+       <Button x:Name="CallMute" MinHeight="0" Content="Mic" ToolTip="Toggle default microphone" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Padding="6,0" Height="28" Click="MuteClick" Visibility="Collapsed"/>
+       <TextBlock x:Name="IslandLine" Foreground="#DDDDDD" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+     </DockPanel>
+     <Grid Margin="0,4,0,0">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="32"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <local:LiveSpectrum x:Name="IslandSpectrum" Height="20" Cursor="Hand" ToolTip="Switch waveform or spectrum" MouseLeftButtonUp="SwitchSpectrum"/>
+       <Path Grid.Column="1" Fill="White" Width="13" Height="14" Stretch="Uniform" Data="M0 5 H4 L9 0 V14 L4 9 H0 Z M11 3 L13 3 V11 H11 Z"/>
+       <Slider Grid.Column="2" x:Name="IslandVolume" Minimum="0" Maximum="1" SmallChange=".02" LargeChange=".05" ToolTip="Buds volume" ValueChanged="IslandVolumeChanged"/>
+     </Grid>
+     <UniformGrid x:Name="Transport" Columns="3" Margin="0,12,0,0">
+      <Button Tag="-1" Style="{StaticResource SecondaryButton}" ToolTip="Previous track" Click="TransportClick"><Path  Data="M0,0 H3 V14 H0 Z M15,0 L4,7 15,14 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Height="14" Width="16"/></Button>
+      <Button x:Name="Play" Tag="0" ToolTip="Play or pause" Click="TransportClick"><Path x:Name="PlayIcon" Data="M0,0 L12,7 0,14 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Height="14" Width="16"/></Button>
+      <Button Tag="1" Style="{StaticResource SecondaryButton}" ToolTip="Next track" Click="TransportClick"><Path  Data="M12,0 H15 V14 H12 Z M0,0 L11,7 0,14 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stretch="Uniform" Height="14" Width="16"/></Button>
+     </UniformGrid>
+     <Border Height="1" Background="#303030" Margin="0,12,0,0"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+ </Grid>
+</Window>

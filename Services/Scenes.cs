@@ -12,6 +12,7 @@ public static class Scenes
     {
         if (!d.Connected) return;
         Log.Info($"Scene: {s.Name} ({s.Summary()})");
+        Announce.Blip();
         try
         {
             if (s.Anc != null && d.Profile.HasAnc)
@@ -74,11 +75,11 @@ public sealed class GameMode
     }
 
     // Full-screen video and slides are not games.
-    private static bool NotAGame(string p) => p.ToLowerInvariant() is
+    internal static bool NotAGame(string p) => p.ToLowerInvariant() is
         "explorer" or "msedge" or "chrome" or "brave" or "firefox" or "opera" or "vlc" or "powerpnt"
         or "applicationframehost" or "video.ui" or "microsoft.media.player" or "spotify";
 
-    private static bool IsForegroundFullScreen()
+    internal static bool IsForegroundFullScreen()
     {
         IntPtr h = GetForegroundWindow();
         if (h == IntPtr.Zero || !GetWindowRect(h, out var r)) return false;
